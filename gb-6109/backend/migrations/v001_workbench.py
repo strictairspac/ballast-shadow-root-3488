@@ -1,4 +1,4 @@
-from src.models import audit, cases, reviews, runs, users  # Register the tables.
+from src.models import audit, cases, recipe_lab, reviews, runs, users  # Register the tables.
 from src.models.base import metadata
 
 

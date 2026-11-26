@@ -56,6 +56,22 @@ docker compose up -d --build --wait
 
 `COMPOSE_PROJECT_NAME` 设置栈名，`FRONTEND_PORT`、`BACKEND_PORT`、`DB_PORT` 设置端口。通过 `DB_PASSWORD`、`JWT_SECRET`、`DEMO_PASSWORD` 配置本地凭据。设置 `SEED_DEMO=false` 可关闭演示数据载入，此时数据库初始没有演示账号。数据库密码调整后，已有数据卷需在数据库内同步修改用户密码。
 
+## 可见配方根查询
+
+「可见配方根」页可按细料基点的闭区间查询配方并稳定翻页。结果按 `(fine_bp, recipe)` 排序，相同配比也能用配方号作为键集游标，避免换根或页号复用造成重复、遗漏。
+
+首次查询会把当时的根次和不可变配方值写入独立查询会话；后续翻页始终沿用该根，新查询才读取已发布的新根。查询快照不分配 `ShadowPager` 物理页，因此不占用 1–128 的页预算，也不阻塞发布签发。查询会话保存在数据库 `recipe_query_sessions` 表，服务重启后可凭查询号或页面上的「可恢复查询」继续上次位置。每条配方和每个分页响应都带有 `R{root_number}` 来源根标记。
+
+常用接口：
+
+- `GET /recipe-root`：当前生效根和物理页占用。
+- `POST /recipe-queries`：body 支持 `fine_min`、`fine_max`（或 `fine_range: [下限, 上限]`）、`page_size`、`case_id`。
+- `POST /recipe-queries/{query_id}/next`（也支持 `/resume`、`/pages`）：读取下一页。
+- `GET /recipe-queries?active=true`：列出重启后仍可续读的查询。
+- `POST /recipe-root/events`：操作员执行一步 `volatile`、`flushed` 或 `published` 重演，便于在两次翻页之间换根。
+
+纯领域逻辑在 `backend/src/domain/recipe_query.py`，可用 `JsonQueryStore` 或调用方自带字典模拟进程重启后的状态恢复。
+
 ## 验收范围
 
 写时复制针对内存页池和一个配方目录，掉电发生点可在输入选择。 当前界面用 JSON 编辑业务资料，以 JSON 下载证据。过程和截图保存在批次的 [验收记录](../../test-artifacts/gb-6109/TESTING.md)。

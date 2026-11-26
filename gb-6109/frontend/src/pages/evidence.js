@@ -1,4 +1,5 @@
 import { api } from "../api/workbench.js";
+import { recipeExplorer } from "../components/recipe-explorer.js";
 import { errorText, field } from "../components/common/fields.js";
 import { empty, pageHeading, section } from "../components/common/panel.js";
 import { resultTable } from "../components/common/table.js";
@@ -22,11 +23,17 @@ function signature(review) {
 export async function evidencePage(config, user, route) {
   const runs = (await api.runs()).filter(item => item.status === "done");
   const run = route.id ? await api.run(route.id) : runs[0];
-  if (!run?.result) return el("div", {class: "page"},
-    pageHeading(config.modules[3], null), empty("成功执行一个批次后可以查看、签核和下载证据。"),
-    el("a", {href: "#runs"}, config.modules[2]));
+  if (!run?.result) {
+    const explorer = await recipeExplorer(user, run?.case_id ?? null);
+    return el("div", {class: "page"},
+      pageHeading(config.modules[3], null),
+      explorer,
+      empty("成功执行一个批次后还可以查看、签核和下载批次证据。"),
+      el("a", {href: "#runs"}, config.modules[2]));
+  }
 
   const review = await api.review(run.id);
+  const explorer = await recipeExplorer(user, run.case_id);
   const issue = errorText();
   const button = el("button", {type: "button", onclick: async () => {
     button.disabled = true;
@@ -48,6 +55,7 @@ export async function evidencePage(config, user, route) {
   return el("div", {class: "page evidence"},
     pageHeading(config.modules[3], run.case_title, button),
     issue, options,
+    explorer,
     el("section", {class: "feature evidence-summary"}, el("div", {}, el("h2", {}, "批次判定"), el("p", {}, run.result.summary)),
       el("details", {}, el("summary", {}, "证据摘要"), el("code", {}, run.digest))),
     el("dl", {class: "metrics"}, Object.entries(run.result.metrics).map(([label, value]) =>
